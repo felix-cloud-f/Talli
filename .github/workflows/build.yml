@@ -20,13 +20,24 @@ jobs:
           gradle-version: 8.9
       - name: Build APK
         working-directory: talli
-        run: gradle :app:assembleDebug --console=plain > build.log 2>&1
-      - name: Show errors
-        if: failure()
-        working-directory: talli
         run: |
-          grep -E "^e: |What went wrong|error:" -A3 build.log | head -100
+          set +e
+          gradle :app:assembleDebug --console=plain --stacktrace > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo '## Build failed - error lines' >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            (grep -E "^e: |What went wrong|Could not|error:" -A4 build.log | head -60) >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            tail -40 build.log
+          fi
+          exit $code
       - uses: actions/upload-artifact@v4
         with:
           name: talli-debug-apk
           path: talli/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: talli/build.log
